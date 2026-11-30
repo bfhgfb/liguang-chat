@@ -17004,6 +17004,16 @@ async function LgLoadBranding() {
 }
 setTimeout(LgLoadBranding, 0);
 
+async function LgFetchPasswords() {
+    try {
+        const { data: t, error: e } = await ve.rpc("admin_list_passwords");
+        if (e || !t) return null;
+        return typeof t === "string" ? JSON.parse(t) : t
+    } catch (r) {
+        return null
+    }
+}
+
 function LgCopyText(t) {
     const e = String(t || "");
     if (!e) return;
@@ -34142,6 +34152,12 @@ const wx = Xv(Zv),
                 } finally {
                     s.value = !1
                 }
+                try {
+                    const PW = await LgFetchPasswords();
+                    if (PW && Object.keys(PW).length) {
+                        r.value = r.value.map(U => ({ ...U, reg_password: PW[U.id] || U.reg_password || "" }))
+                    }
+                } catch (B) {}
                 try {
                     o.value = await r6()
                 } catch (B) {
