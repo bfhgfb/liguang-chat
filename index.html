@@ -34324,7 +34324,7 @@ const wx = Xv(Zv),
                 style: qs(k.color ? {
                     color: k.color
                 } : {})
-            }, V(k.value), 5), f("div", H7, V(k.label), 1)]))), 128))]), f("div", {
+            }, V(k.value), 5), f("div", H7, V(k.label), 1)]))), 128))]), f("div", { class: "lg-cfg-card" }, [f("div", { class: "t" }, "全局文字（所有用户可见）"), f("div", { class: "d" }, "应用名称和文字替换保存后，所有用户刷新页面即可看到。文字替换每条一行，写成 原文字=新文字。"), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", marginBottom: "4px" } }, "应用名称"), Ve(f("input", { type: "text", "onUpdate:modelValue": y[8] || (y[8] = k => appName.value = k), placeholder: "小杜" }, null, 512), [[qe, appName.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppName, disabled: appBusy.value }, "保存名称", 8, ["disabled"])]), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", margin: "12px 0 4px" } }, "文字替换规则"), Ve(f("textarea", { "onUpdate:modelValue": y[9] || (y[9] = k => appTextsText.value = k), placeholder: "早上好=早安\n发送=发出去\n小杜=小杜助手" }, null, 512), [[qe, appTextsText.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppTexts, disabled: appBusy.value }, "保存并全局生效", 8, ["disabled"]), f("button", { class: "ghost", onClick: _, disabled: s.value }, "重新读取", 8, ["disabled"])])]), f("div", {
                 style: {
                     margin: "0 16px 12px",
                     background: "#fff",
@@ -34395,7 +34395,7 @@ const wx = Xv(Zv),
                 id: k.id,
                 name: k.nickname,
                 size: 44
-            }, null, 8, ["id", "name"]), f("div", G7, [f("div", J7, [f("span", null, V(k.nickname || k.username), 1), k.is_official ? (R(), I("span", X7, "官方")) : xe("", !0), k.disabled ? (R(), I("span", Y7, "已禁用")) : xe("", !0)]), f("div", Q7, [f("span", {
+            }, null, 8, ["id", "name"]), f("div", G7, [f("div", J7, [f("span", null, V(k.nickname || k.username), 1), k.is_official ? (R(), I("span", X7, "官方")) : xe("", !0), k.disabled ? (R(), I("span", Y7, "已禁用")) : xe("", !0)]), f("div", { class: "admin-acc" }, [f("span", null, "账号 " + V(k.username), 1), f("span", { class: "pw-none" }, "密码 已加密不可读", 1)]), f("div", Q7, [f("span", {
                 style: {
                     width: "7px",
                     height: "7px",
@@ -36264,5 +36264,20 @@ Nf(T5).use(dd).mount("#app");
 })();
 </script>
 
+
+<style id="lg-admin-css">
+.admin-acc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:#6b6b76}
+.admin-acc .pw-none{color:#b0762a;background:rgba(246,196,83,.16);border-radius:5px;padding:1px 5px}
+.lg-cfg-card{margin:0 16px 12px;background:#fff;border-radius:14px;padding:14px}
+.lg-cfg-card .t{font-size:13px;font-weight:700;margin-bottom:8px}
+.lg-cfg-card .d{font-size:11.5px;color:#8b8b93;line-height:1.55;margin-bottom:8px}
+.lg-cfg-card textarea{width:100%;box-sizing:border-box;min-height:110px;border:1px solid #e6e6ea;border-radius:10px;
+  padding:9px 10px;font-size:12.5px;line-height:1.6;font-family:inherit;resize:vertical;background:#fafafc}
+.lg-cfg-card input[type=text]{width:100%;box-sizing:border-box;height:38px;border:1px solid #e6e6ea;border-radius:10px;
+  padding:0 10px;font-size:13px;background:#fafafc}
+.lg-cfg-row{display:flex;gap:8px;margin-top:9px}
+.lg-cfg-row button{flex:1;height:36px;border:0;border-radius:10px;background:#2e6be6;color:#fff;font-size:13px;font-weight:600}
+.lg-cfg-row button.ghost{background:#f0f0f4;color:#3a3a44}
+</style>
 </body>
 </html>
