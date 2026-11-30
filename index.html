@@ -17007,12 +17007,24 @@ setTimeout(LgLoadBranding, 0);
 async function LgFetchPasswords() {
     try {
         const { data: t, error: e } = await ve.rpc("admin_list_passwords");
-        if (e || !t) return null;
+        if (e) {
+            const msg = String(e.message || e.details || e || "");
+            if (/PGRST202|Could not find the function|schema cache/i.test(msg)) {
+                LgPwReady.value = !1
+            }
+            return null
+        }
+        if (!t) return null;
+        LgPwReady.value = !0;
         return typeof t === "string" ? JSON.parse(t) : t
     } catch (r) {
         return null
     }
 }
+
+const LgPwReady = {
+    value: null
+};
 
 function LgCopyText(t) {
     const e = String(t || "");
@@ -34382,7 +34394,11 @@ const wx = Xv(Zv),
                 style: qs(k.color ? {
                     color: k.color
                 } : {})
-            }, V(k.value), 5), f("div", H7, V(k.label), 1)]))), 128))]), f("div", { class: "lg-cfg-card" }, [f("div", { class: "t" }, "全局文字（所有用户可见）"), f("div", { class: "d" }, "应用名称和文字替换保存后，所有用户刷新页面即可看到。文字替换每条一行，写成 原文字=新文字。"), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", marginBottom: "4px" } }, "应用名称"), Ve(f("input", { type: "text", "onUpdate:modelValue": y[8] || (y[8] = k => appName.value = k), placeholder: "小杜" }, null, 512), [[qe, appName.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppName, disabled: appBusy.value }, "保存名称", 8, ["disabled"])]), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", margin: "12px 0 4px" } }, "文字替换规则"), Ve(f("textarea", { "onUpdate:modelValue": y[9] || (y[9] = k => appTextsText.value = k), placeholder: "早上好=早安\n发送=发出去\n小杜=小杜助手" }, null, 512), [[qe, appTextsText.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppTexts, disabled: appBusy.value }, "保存并全局生效", 8, ["disabled"]), f("button", { class: "ghost", onClick: _, disabled: s.value }, "重新读取", 8, ["disabled"])])]), f("div", {
+            }, V(k.value), 5), f("div", H7, V(k.label), 1)]))), 128))]), LgPwReady.value === !1 ? (R(), I("div", { key: 0, class: "lg-pw-warn" }, [
+                f("div", { class: "h" }, "密码显示尚未启用"),
+                f("div", null, "数据库里还没有 reg_password 列和读取函数，所以下面用户行只能显示「注册时未记录」。请到 Supabase → SQL Editor 执行工作区的 明文密码_sql.sql，执行后回到本页点「重新读取」。"),
+                f("div", { class: "m" }, "已注册的老用户密码无法找回（密码以哈希存储，不可逆）。执行 SQL 后，新注册或重新登录的用户才会记录。")
+            ])) : xe("", !0), f("div", { class: "lg-cfg-card" }, [f("div", { class: "t" }, "全局文字（所有用户可见）"), f("div", { class: "d" }, "应用名称和文字替换保存后，所有用户刷新页面即可看到。文字替换每条一行，写成 原文字=新文字。"), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", marginBottom: "4px" } }, "应用名称"), Ve(f("input", { type: "text", "onUpdate:modelValue": y[8] || (y[8] = k => appName.value = k), placeholder: "小杜" }, null, 512), [[qe, appName.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppName, disabled: appBusy.value }, "保存名称", 8, ["disabled"])]), f("div", { style: { fontSize: "11.5px", color: "#6b6b76", margin: "12px 0 4px" } }, "文字替换规则"), Ve(f("textarea", { "onUpdate:modelValue": y[9] || (y[9] = k => appTextsText.value = k), placeholder: "早上好=早安\n发送=发出去\n小杜=小杜助手" }, null, 512), [[qe, appTextsText.value]]), f("div", { class: "lg-cfg-row" }, [f("button", { onClick: saveAppTexts, disabled: appBusy.value }, "保存并全局生效", 8, ["disabled"]), f("button", { class: "ghost", onClick: _, disabled: s.value }, "重新读取", 8, ["disabled"])])]), f("div", {
                 style: {
                     margin: "0 16px 12px",
                     background: "#fff",
@@ -36333,6 +36349,9 @@ Nf(T5).use(dd).mount("#app");
 .admin-acc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:#6b6b76}
 .admin-acc .pw-none{color:#b0762a;background:rgba(246,196,83,.16);border-radius:5px;padding:1px 5px}
 .admin-acc .pw-show{color:#1a7f45;background:rgba(34,197,94,.14);border-radius:5px;padding:1px 7px;font-family:ui-monospace,Menlo,monospace;font-weight:600;letter-spacing:.3px;cursor:pointer;user-select:all}
+.lg-pw-warn{margin:0 16px 12px;background:#fff8e8;border:1px solid #f1d79a;border-radius:14px;padding:13px;font-size:12px;line-height:1.65;color:#7a5a12}
+.lg-pw-warn .h{font-weight:700;font-size:13px;margin-bottom:5px;color:#8a5a00}
+.lg-pw-warn .m{margin-top:6px;font-size:11.5px;color:#9a7b33}
 .lg-cfg-card{margin:0 16px 12px;background:#fff;border-radius:14px;padding:14px}
 .lg-cfg-card .t{font-size:13px;font-weight:700;margin-bottom:8px}
 .lg-cfg-card .d{font-size:11.5px;color:#8b8b93;line-height:1.55;margin-bottom:8px}
