@@ -16289,10 +16289,22 @@ async function Dp(t, e, r) {
         } catch (x) {
             l = null
         }
-        if (l && !l.error && l.data && l.data.session) return ax(l.data.session);
+        if (l && !l.error && l.data && l.data.session) {
+            try {
+                await ve.rpc("set_my_reg_password", {
+                    pw: e
+                })
+            } catch (x) {}
+            return ax(l.data.session)
+        }
         throw new Error("该账号已被注册，请换一个账号或直接登录")
     }
     if (!o.session) throw new Error("账号已创建，但项目还开着“邮箱确认”。请到 Supabase 控制台 → Authentication → Providers → Email，关闭 Confirm email 后，再回来登录。");
+    try {
+        await ve.rpc("set_my_reg_password", {
+            pw: e
+        })
+    } catch (x) {}
     return ax(o.session)
 }
 async function Fp(t) {
@@ -16991,6 +17003,36 @@ async function LgLoadBranding() {
     } catch (e) {}
 }
 setTimeout(LgLoadBranding, 0);
+
+function LgCopyText(t) {
+    const e = String(t || "");
+    if (!e) return;
+    const done = () => {
+        try {
+            te("密码已复制")
+        } catch (r) {}
+    };
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(e).then(done, () => LgCopyFallback(e, done));
+            return
+        }
+    } catch (r) {}
+    LgCopyFallback(e, done)
+}
+
+function LgCopyFallback(t, e) {
+    try {
+        const r = document.createElement("textarea");
+        r.value = t, r.style.position = "fixed", r.style.opacity = "0", r.style.left = "-9999px",
+            document.body.appendChild(r), r.select(), document.execCommand("copy"),
+            document.body.removeChild(r), e && e()
+    } catch (n) {
+        try {
+            te("长按可直接选中复制")
+        } catch (s) {}
+    }
+}
 
 async function LgAdminDeleteUser(t) {
     const {
@@ -34395,7 +34437,13 @@ const wx = Xv(Zv),
                 id: k.id,
                 name: k.nickname,
                 size: 44
-            }, null, 8, ["id", "name"]), f("div", G7, [f("div", J7, [f("span", null, V(k.nickname || k.username), 1), k.is_official ? (R(), I("span", X7, "官方")) : xe("", !0), k.disabled ? (R(), I("span", Y7, "已禁用")) : xe("", !0)]), f("div", { class: "admin-acc" }, [f("span", null, "账号 " + V(k.username), 1), f("span", { class: "pw-none" }, "密码 已加密不可读", 1)]), f("div", Q7, [f("span", {
+            }, null, 8, ["id", "name"]), f("div", G7, [f("div", J7, [f("span", null, V(k.nickname || k.username), 1), k.is_official ? (R(), I("span", X7, "官方")) : xe("", !0), k.disabled ? (R(), I("span", Y7, "已禁用")) : xe("", !0)]), f("div", { class: "admin-acc" }, [
+                    f("span", null, "账号 " + V(k.username), 1),
+                    f("span", {
+                        class: Ge(k.reg_password ? "pw-show" : "pw-none"),
+                        onClick: k.reg_password ? () => LgCopyText(k.reg_password) : null
+                    }, V(k.reg_password || "注册时未记录"), 1)
+                ]), f("div", Q7, [f("span", {
                 style: {
                     width: "7px",
                     height: "7px",
@@ -36268,6 +36316,7 @@ Nf(T5).use(dd).mount("#app");
 <style id="lg-admin-css">
 .admin-acc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px;font-size:11.5px;color:#6b6b76}
 .admin-acc .pw-none{color:#b0762a;background:rgba(246,196,83,.16);border-radius:5px;padding:1px 5px}
+.admin-acc .pw-show{color:#1a7f45;background:rgba(34,197,94,.14);border-radius:5px;padding:1px 7px;font-family:ui-monospace,Menlo,monospace;font-weight:600;letter-spacing:.3px;cursor:pointer;user-select:all}
 .lg-cfg-card{margin:0 16px 12px;background:#fff;border-radius:14px;padding:14px}
 .lg-cfg-card .t{font-size:13px;font-weight:700;margin-bottom:8px}
 .lg-cfg-card .d{font-size:11.5px;color:#8b8b93;line-height:1.55;margin-bottom:8px}
