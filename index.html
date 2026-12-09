@@ -152,6 +152,23 @@
         setTimeout(resume, 800);
       });
       window.addEventListener("focus", function () { setTimeout(resume, 250); });
+
+      /* 系统/WebView 拦截自动播放时，用户下一次触摸再拉起播放，避免画面停在第一帧 */
+      window.__lgPlayVideo = function (v) {
+        if (!v || !v.play) return;
+        var p = null;
+        try { p = v.play(); } catch (e) { p = null; }
+        if (!p || !p.catch) return;
+        p.catch(function () {
+          var retry = function () {
+            try { v.play().catch(function () {}); } catch (e) {}
+          };
+          try {
+            document.addEventListener("touchstart", retry, { once: true, capture: true, passive: true });
+            document.addEventListener("click", retry, { once: true, capture: true });
+          } catch (e) {}
+        });
+      };
     })();
   </script>
   <script type="module" crossorigin>
@@ -17845,7 +17862,8 @@ const Mt = (t, e) => {
         startedAt: 0,
         hint: "",
         localStream: null,
-        remoteStream: null
+        remoteStream: null,
+        remoteShown: !1
     });
 let ke = null,
     tt = null,
@@ -18332,6 +18350,7 @@ function lgAgState() {
         client: null,
         mic: null,
         cam: null,
+        remoteAudio: null,
         joined: !1,
         uid: 0,
         remoteUid: null
@@ -18341,16 +18360,23 @@ function lgAgState() {
 function lgAgReset() {
     var t = lgAg;
     lgAg = null, lgCallMedia = "webrtc", lgToken = "";
+    W.remoteShown = !1;
+    var r = document.querySelector(".lg-agora-remote");
+    r && r.parentNode && r.parentNode.removeChild(r);
     if (!t) return;
     /* 不调用 cam/mic 的 stop()：它们包装的是通话共用的摄像头/麦克风轨道，
        停掉会导致退回 WebRTC 时没有画面和声音。leave() 已经会取消发布。 */
     try {
         t.client && t.joined && t.client.leave()
     } catch (e) {}
-    var r = document.querySelector(".lg-agora-remote");
-    r && r.parentNode && r.parentNode.removeChild(r)
+    try {
+        t.client && t.client.removeAllListeners && t.client.removeAllListeners()
+    } catch (e) {}
 }
 
+/* 远端画面统一交给声网官方播放器渲染：
+   1) 官方播放器会在视频被系统暂停/自动播放被拦截后自动恢复，避免“卡在第一帧”；
+   2) 只有真正订阅到 videoTrack 时才创建播放容器，避免早期空流把画面盖成黑屏。 */
 function lgAgAttach() {
     var t = lgAg;
     if (!t || !t.client) return;
@@ -18363,47 +18389,59 @@ function lgAgAttach() {
         }
     if (!r) return;
     t.remoteUid = r.uid;
-    var s = new MediaStream(),
-        i = !1;
-    try {
-        var v = r.videoTrack,
-            a = r.audioTrack,
-            vm = v && (v.getMediaStreamTrack ? v.getMediaStreamTrack() : v.mediaStreamTrack),
-            am = a && (a.getMediaStreamTrack ? a.getMediaStreamTrack() : a.mediaStreamTrack);
-        vm && (s.addTrack(vm), i = !0), am && (s.addTrack(am), i = !0)
+    /* 声音沿用原来的 <video> 通道播放，避免部分 WebView 拦截声网新建的音频元素 */
+    if (r.audioTrack) try {
+        var am = r.audioTrack.getMediaStreamTrack ? r.audioTrack.getMediaStreamTrack() : r.audioTrack.mediaStreamTrack;
+        am && t.remoteAudio !== am && (t.remoteAudio = am, W.remoteStream = Gs(new MediaStream([am])))
     } catch (x) {}
-    if (i) W.remoteStream = Gs(s);
-    else {
+    if (r.videoTrack) {
         var box = document.querySelector(".lg-agora-remote");
         if (!box) {
-            box = document.createElement("div"), box.className = "lg-agora-remote", box.style.cssText = "position:absolute;inset:0;overflow:hidden;background:#000;z-index:0;pointer-events:none";
+            box = document.createElement("div"), box.className = "lg-agora-remote", box.style.cssText = "position:absolute;inset:0;overflow:hidden;background:#000;z-index:1;pointer-events:none";
             var mask = document.querySelector(".call-mask .live") || document.querySelector(".call-mask");
-            mask && mask.insertBefore(box, mask.firstChild)
+            if (!mask) return;
+            mask.insertBefore(box, mask.firstChild), r.videoTrack.__lgPlayed = !1
         }
-        if (r.videoTrack && !r.videoTrack.__lgPlayed) try {
+        if (!r.videoTrack.__lgPlayed) try {
             r.videoTrack.play(box), r.videoTrack.__lgPlayed = !0
         } catch (x) {}
-        if (r.audioTrack && !r.audioTrack.__lgPlayed) try {
-            r.audioTrack.play(), r.audioTrack.__lgPlayed = !0
-        } catch (x) {}
-        W.remoteStream || (W.remoteStream = Gs(new MediaStream()))
+        W.remoteShown = !0
     }
-    Z6()
+    (r.videoTrack || r.audioTrack) && Z6()
 }
 
 async function lgAgPublish() {
     var t = lgAgState();
     if (!t.client || !t.joined || !tt) return;
-    var AgoraRTC = window.AgoraRTC,
-        n = [];
+    var AgoraRTC = window.AgoraRTC;
     try {
         var e = tt.getVideoTracks()[0],
             r = tt.getAudioTracks()[0];
-        !t.cam && e && (t.cam = AgoraRTC.createCustomVideoTrack({
-            mediaStreamTrack: e
-        }), n.push(t.cam)), !t.mic && r && (t.mic = AgoraRTC.createCustomAudioTrack({
-            mediaStreamTrack: r
-        }), n.push(t.mic)), n.length && await t.client.publish(n)
+        if (!t.cam && e) try {
+            t.cam = AgoraRTC.createCustomVideoTrack({
+                mediaStreamTrack: e
+            })
+        } catch (x) {
+            t.cam = null
+        }
+        if (!t.mic && r) try {
+            t.mic = AgoraRTC.createCustomAudioTrack({
+                mediaStreamTrack: r
+            })
+        } catch (x) {
+            t.mic = null
+        }
+        /* 音视频分开发布，一路失败不影响另一路；失败后下次连接/重试还能再发 */
+        if (t.cam && !t.cam.__lgPublished) try {
+            await t.client.publish(t.cam), t.cam.__lgPublished = !0
+        } catch (x) {
+            t.cam = null
+        }
+        if (t.mic && !t.mic.__lgPublished) try {
+            await t.client.publish(t.mic), t.mic.__lgPublished = !0
+        } catch (x) {
+            t.mic = null
+        }
     } catch (x) {}
 }
 
@@ -18416,12 +18454,24 @@ async function lgAgStart() {
     }), t.client.on("user-published", async function (e, r) {
         try {
             await t.client.subscribe(e, r)
-        } catch (x) {}
+        } catch (x) {
+            console.warn("agora subscribe failed", r, x && x.message)
+        }
         lgAgAttach()
+    }), t.client.on("user-unpublished", function (e, r) {
+        if (r === "video") {
+            try {
+                e.videoTrack && (e.videoTrack.__lgPlayed = !1, e.videoTrack.stop())
+            } catch (x) {}
+            var box = document.querySelector(".lg-agora-remote");
+            box && box.parentNode && box.parentNode.removeChild(box), W.remoteShown = !1
+        }
     }), t.client.on("user-left", function () {
         W.phase !== "idle" && pn("对方已挂断")
     }), t.client.on("connection-state-change", function (e) {
-        e === "CONNECTED" && lgAgAttach()
+        if (e === "CONNECTED") {
+            lgAgPublish().catch(function () {}), lgAgAttach()
+        }
     }));
     t.uid || (t.uid = lgUidOf(b.me && b.me.id));
     t.joined || (await t.client.join(lgAgoraAppId(), W.callId, lgToken || null, t.uid), t.joined = !0);
@@ -18463,7 +18513,8 @@ async function id(t, bare) {
             an = null, (W.phase === "active" || W.phase === "connecting") && ke && (ke.iceConnectionState === "disconnected" || ke.iceConnectionState === "failed" || ke.iceConnectionState === "closed") && pn(W.phase === "active" ? "对方已挂断" : "对方已挂断，通话结束")
         }, 6e3)) : (r === "failed" || r === "closed") && (W.phase === "active" && r === "failed" ? pn("对方已挂断") : r === "failed" && W.phase !== "idle" && pn("连不上对方网络，通话失败"))
     }, e.ontrack = r => {
-        r.streams && r.streams[0] && (W.remoteStream = Gs(r.streams[0]))
+        const s = r.streams && r.streams[0] || (r.track ? new MediaStream([r.track]) : null);
+        s && (W.remoteStream = Gs(s))
     }, e
 }
 
@@ -18604,7 +18655,7 @@ function Wt(t) {
         } catch (r) {}
         ke = null
     }
-    tt && (tt.getTracks().forEach(r => r.stop()), tt = null), e && setTimeout(() => J6(e), 8e3), Ds = null, Ji = !1, vo = !1, Xi.length = 0, Yi.length = 0, wi.length = 0, W.localStream = null, W.remoteStream = null, W.phase = "idle", W.callId = "", W.peerId = "", W.peerName = "", W.role = "", W.muted = !1, W.cameraOff = !1, W.facing = "user", W.startedAt = 0, W.hint = "", t && te(t)
+    tt && (tt.getTracks().forEach(r => r.stop()), tt = null), e && setTimeout(() => J6(e), 8e3), Ds = null, Ji = !1, vo = !1, Xi.length = 0, Yi.length = 0, wi.length = 0, W.localStream = null, W.remoteStream = null, W.remoteShown = !1, W.phase = "idle", W.callId = "", W.peerId = "", W.peerName = "", W.role = "", W.muted = !1, W.cameraOff = !1, W.facing = "user", W.startedAt = 0, W.hint = "", t && te(t)
 }
 
 function pn(t) {
@@ -18866,7 +18917,13 @@ const a5 = {
                 r = se(null);
 
             function n() {
-                e.value && (e.value.srcObject = W.localStream || null), r.value && (r.value.srcObject = W.remoteStream || null)
+                e.value && (e.value.srcObject = W.localStream || null), r.value && (r.value.srcObject = W.remoteStream || null), typeof lgAgAttach == "function" && lgAgAttach();
+                r.value && (r.value.style.opacity = W.remoteShown ? "0" : "");
+                [e.value, r.value].forEach(function (v) {
+                    if (v) try {
+                        (window.__lgPlayVideo || function (x) { x.play && x.play().catch(function () {}) })(v)
+                    } catch (x) {}
+                })
             }
             Rt(() => [W.localStream, W.remoteStream], () => cr(n)), Rt(() => W.phase, () => cr(n)), window.__lgCallResume = function () {
                 try {
@@ -18904,7 +18961,7 @@ const a5 = {
                 class: "remote",
                 autoplay: "",
                 playsinline: ""
-            }, null, 512), Z(W).remoteStream ? xe("", !0) : (R(), I("div", d5, [G(Qe, {
+            }, null, 512), Z(W).remoteStream || Z(W).remoteShown ? xe("", !0) : (R(), I("div", d5, [G(Qe, {
                 id: Z(W).peerId,
                 name: Z(W).peerName,
                 size: 92
