@@ -1,6 +1,6 @@
 /* 小杜 Service Worker · 离线缓存 + 消息通知 */
-const CACHE = 'xiaodu-v55'
-const SHELL = ['./', './index.html', './manifest.webmanifest', './agora.js', './icons/icon-192.png', './icons/icon-512.png']
+const CACHE = 'xiaodu-v56'
+const SHELL = ['./', './index.html', './manifest.webmanifest', './agora.js', './redesign.css', './redesign.js', './icons/login-avatar.png', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', event => {
   event.waitUntil(
